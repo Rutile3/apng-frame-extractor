@@ -2,6 +2,16 @@
 
 const pngSignature = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
 const encoder = new TextEncoder();
+
+// PNGチャンクは4バイトの長さ、4バイトの種別、データ、4バイトのCRCで構成される。
+const PNG_CHUNK_DATA_OFFSET = 8;
+const PNG_CHUNK_OVERHEAD = 12;
+const APNG_BLEND_SOURCE = 0;
+const APNG_BLEND_OVER = 1;
+const APNG_DISPOSE_BACKGROUND = 1;
+const APNG_DISPOSE_PREVIOUS = 2;
+
+// PNGチャンクとZIPエントリは同じCRC-32を使用する。
 const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
     for (let bit = 0; bit < 8; bit++) {
         value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
@@ -9,6 +19,11 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
     return value >>> 0;
 });
 
+/**
+ * PNG・ZIPの整合性検査に使うCRC-32を計算する。
+ * @param {Uint8Array} bytes - 検査対象のバイト列。
+ * @returns {number} 符号なし32ビットのCRC。
+ */
 function crc32(bytes) {
     let crc = 0xffffffff;
     for (const byte of bytes) {
@@ -17,16 +32,53 @@ function crc32(bytes) {
     return (crc ^ 0xffffffff) >>> 0;
 }
 
+/**
+ * 種別とデータから、長さとCRCを含むPNGチャンクを組み立てる。
+ * @param {string} type - 4文字のチャンク種別。
+ * @param {Uint8Array} data - チャンクのデータ。
+ * @returns {Uint8Array} 完成したチャンク。
+ */
 function pngChunk(type, data) {
-    const bytes = new Uint8Array(data.length + 12);
+    const bytes = new Uint8Array(data.length + PNG_CHUNK_OVERHEAD);
     const view = new DataView(bytes.buffer);
     view.setUint32(0, data.length);
     bytes.set(encoder.encode(type), 4);
-    bytes.set(data, 8);
-    view.setUint32(data.length + 8, crc32(bytes.subarray(4, data.length + 8)));
+    bytes.set(data, PNG_CHUNK_DATA_OFFSET);
+    const dataEnd = PNG_CHUNK_DATA_OFFSET + data.length;
+    view.setUint32(dataEnd, crc32(bytes.subarray(4, dataEnd)));
     return bytes;
 }
 
+/**
+ * @typedef {object} APNGFrame
+ * @property {number} width - フレーム領域の幅。
+ * @property {number} height - フレーム領域の高さ。
+ * @property {number} x - 元画像上の左端。
+ * @property {number} y - 元画像上の上端。
+ * @property {number} duration - 表示時間（ミリ秒）。
+ * @property {number} dispose - 表示後の描画領域の処理。
+ * @property {number} blend - 既存の描画内容との合成方法。
+ * @property {boolean} usesImageData - IDATをフレームの画像データに使うか。
+ * @property {Uint8Array[]} parts - フレームの圧縮済み画像データ。
+ */
+
+/**
+ * @typedef {object} ParsedPNG
+ * @property {Uint8Array} header - IHDRのデータ。
+ * @property {number} width - 元画像の幅。
+ * @property {number} height - 元画像の高さ。
+ * @property {{count: number, plays: number} | undefined} animation - APNGのフレーム数と再生回数。再生回数0は無限。
+ * @property {APNGFrame[]} frames - 再生順のフレーム情報。
+ * @property {Uint8Array[]} globals - 単体PNGに引き継ぐチャンク。
+ * @property {boolean} defaultSeparate - 既定画像がアニメーションの外にあるか。
+ */
+
+/**
+ * PNGのチャンクを検証し、画像情報とAPNGのフレーム情報を取り出す。
+ * @param {ArrayBuffer} buffer - ファイル全体のバイト列。
+ * @returns {ParsedPNG} 解析済みの画像情報。
+ * @throws {Error} ファイル形式やチャンク構造が不正な場合。
+ */
 function parsePNG(buffer) {
     const bytes = new Uint8Array(buffer);
     const view = new DataView(buffer);
@@ -34,6 +86,7 @@ function parsePNG(buffer) {
         throw new Error('PNG / APNG形式ではありません。');
     }
 
+    // フレームを単体PNGに組み直す際に引き継ぐ色やパレットなどの情報。
     const globalTypes = new Set([
         'PLTE', 'tRNS', 'cHRM', 'gAMA', 'iCCP', 'sBIT', 'sRGB',
         'cICP', 'mDCv', 'cLLi', 'bKGD', 'pHYs'
@@ -46,12 +99,19 @@ function parsePNG(buffer) {
     let ended = false;
     let defaultSeparate = false;
 
+    /**
+     * fcTLとfdATで共有するシーケンス番号を検証する。
+     * @param {DataView} chunk - 先頭にシーケンス番号を持つチャンクデータ。
+     */
     function checkSequence(chunk) {
         if (chunk.getUint32(0) !== sequence++) {
             throw new Error('APNGのチャンク順序が不正です。');
         }
     }
 
+    /**
+     * 次のfcTLまたはIENDに到達した時点で、蓄積したフレームを確定する。
+     */
     function finishFrame() {
         if (!frame) return;
         if (!frame.parts.length) throw new Error('画像データがないフレームがあります。');
@@ -59,14 +119,15 @@ function parsePNG(buffer) {
         frame = undefined;
     }
 
-    for (let offset = 8; offset + 12 <= bytes.length && !ended;) {
+    for (let offset = pngSignature.length; offset + PNG_CHUNK_OVERHEAD <= bytes.length && !ended;) {
         const length = view.getUint32(offset);
-        const dataEnd = offset + 8 + length;
+        const dataStart = offset + PNG_CHUNK_DATA_OFFSET;
+        const dataEnd = dataStart + length;
         if (length > 0x7fffffff || dataEnd + 4 > bytes.length) {
             throw new Error('PNGチャンクの長さが不正です。');
         }
-        const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
-        const data = bytes.subarray(offset + 8, dataEnd);
+        const type = String.fromCharCode(...bytes.subarray(offset + 4, dataStart));
+        const data = bytes.subarray(dataStart, dataEnd);
         const chunk = new DataView(buffer, data.byteOffset, data.byteLength);
         if (crc32(bytes.subarray(offset + 4, dataEnd)) !== view.getUint32(dataEnd)) {
             throw new Error(type + ' チャンクのCRCが一致しません。');
@@ -93,7 +154,9 @@ function parsePNG(buffer) {
                 if (!animation || length !== 26) throw new Error('fcTLが不正です。');
                 checkSequence(chunk);
                 finishFrame();
+                // 最初のfcTLより前にIDATがあれば、その既定画像はアニメーションに含まれない。
                 if (!frames.length && seenImageData) defaultSeparate = true;
+                // 遅延時間の分母が0の場合、APNGでは100として扱う。
                 frame = {
                     width: chunk.getUint32(4),
                     height: chunk.getUint32(8),
@@ -106,7 +169,8 @@ function parsePNG(buffer) {
                     parts: []
                 };
                 if (!frame.width || !frame.height || frame.x + frame.width > width ||
-                    frame.y + frame.height > height || frame.dispose > 2 || frame.blend > 1) {
+                    frame.y + frame.height > height || frame.dispose > APNG_DISPOSE_PREVIOUS ||
+                    frame.blend > APNG_BLEND_OVER) {
                     throw new Error('フレームの領域または合成指定が不正です。');
                 }
                 if (frame.usesImageData && (frame.width !== width || frame.height !== height)) {
@@ -125,6 +189,7 @@ function parsePNG(buffer) {
                     throw new Error('fdATが不正です。');
                 }
                 checkSequence(chunk);
+                // fdATの先頭4バイトはシーケンス番号。圧縮データだけを保存する。
                 frame.parts.push(data.subarray(4));
                 break;
             case 'IEND':
@@ -144,6 +209,12 @@ function parsePNG(buffer) {
     return { header, width, height, animation, frames, globals, defaultSeparate };
 }
 
+/**
+ * 圧縮済みのフレーム領域を、ブラウザでデコードできる単体PNGに組み直す。
+ * @param {ParsedPNG} image - 元画像の情報。
+ * @param {APNGFrame} frame - PNGに組み直すフレーム。
+ * @returns {Blob} フレーム領域のPNG。
+ */
 function framePNG(image, frame) {
     const header = image.header.slice();
     const view = new DataView(header.buffer);
@@ -158,6 +229,11 @@ function framePNG(image, frame) {
     ], { type: 'image/png' });
 }
 
+/**
+ * PNGをCanvasに描画できる画像へデコードする。
+ * @param {Blob} blob - デコード対象のPNG。
+ * @returns {Promise<ImageBitmap | HTMLImageElement>} デコード済みの画像。
+ */
 async function decodePNG(blob) {
     if (typeof createImageBitmap === 'function') {
         try {
@@ -177,6 +253,11 @@ async function decodePNG(blob) {
     }
 }
 
+/**
+ * Canvasの現在の描画内容を透過PNGに変換する。
+ * @param {HTMLCanvasElement} canvas - フレーム合成用のCanvas。
+ * @returns {Promise<Blob>} エンコード済みのPNG。
+ */
 function canvasPNG(canvas) {
     return new Promise((resolve, reject) => {
         canvas.toBlob(blob => {
@@ -186,6 +267,12 @@ function canvasPNG(canvas) {
     });
 }
 
+/**
+ * フレームPNGを無圧縮のZIPにまとめる。
+ * @param {{name: string, blob: Blob}[]} frames - ZIPに格納する名前とPNGデータ。
+ * @returns {Promise<Blob>} 生成したZIP。
+ * @throws {Error} フレーム数またはアーカイブのサイズが上限に達した場合。
+ */
 async function makeZip(frames) {
     const files = [];
     const directory = [];
@@ -202,6 +289,7 @@ async function makeZip(frames) {
         }
         const crc = crc32(new Uint8Array(await blob.arrayBuffer()));
         // ZIPは無圧縮、ファイル名はUTF-8。DOS日付は1980年1月1日。
+        // ローカルファイルヘッダーの直後にPNG本体を格納する。
         const local = new Uint8Array(30 + filename.length);
         const localView = new DataView(local.buffer);
         localView.setUint32(0, 0x04034b50, true);
@@ -215,6 +303,7 @@ async function makeZip(frames) {
         local.set(filename, 30);
         files.push(local, blob);
 
+        // 中央ディレクトリには対応するローカルヘッダーの位置も記録する。
         const central = new Uint8Array(46 + filename.length);
         const centralView = new DataView(central.buffer);
         centralView.setUint32(0, 0x02014b50, true);
@@ -233,6 +322,7 @@ async function makeZip(frames) {
         offset += local.length + size;
     }
 
+    // 終端レコードに中央ディレクトリの位置と件数を記録する。
     const end = new Uint8Array(22);
     if (offset + directorySize + end.length >= sizeLimit) {
         throw new Error('ZIPの4GB上限を超えています。');
@@ -246,6 +336,12 @@ async function makeZip(frames) {
     return new Blob([...files, ...directory, end], { type: 'application/zip' });
 }
 
+// 画面表示とファイル操作の状態
+/**
+ * IDを指定して画面の要素を取得する。
+ * @param {string} id - HTML要素のID。
+ * @returns {HTMLElement | null} 一致する要素。
+ */
 const byId = id => document.getElementById(id);
 const fileInput = byId('file');
 const dropZone = byId('drop');
@@ -256,26 +352,45 @@ const dialog = byId('modal');
 const zipButton = byId('zip');
 const entries = [];
 let originalURL;
+// 新しい入力が来たら、古い非同期処理による画面更新やダウンロードを止める。
 let currentJob = 0;
 let baseName = 'image';
 let zipBusy = false;
 
+/**
+ * 再生時間を画面表示用の文字列に整える。
+ * @param {number} ms - ミリ秒単位の時間。
+ * @returns {string} 単位を含む表示文字列。
+ */
 function formatDuration(ms) {
     return ms.toLocaleString('ja-JP', { maximumFractionDigits: 3 }) + ' ms';
 }
 
+/**
+ * ファイルサイズを大きさに応じた単位で表示する。
+ * @param {number} bytes - バイト数。
+ * @returns {string} 単位を含む表示文字列。
+ */
 function formatSize(bytes) {
     if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
     if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
     return bytes + ' B';
 }
 
+/**
+ * ファイル操作の進捗、完了、エラーを通知する。
+ * @param {string} message - 表示するメッセージ。
+ * @param {boolean} [error=false] - エラーとして強調するか。
+ */
 function showStatus(message, error = false) {
     const status = byId('status');
     status.textContent = message;
     status.classList.toggle('text-danger', error);
 }
 
+/**
+ * 前回の結果とプレビューを消去し、不要になったオブジェクトURLを解放する。
+ */
 function resetResults() {
     if (dialog.open) dialog.close();
     byId('modalImg').removeAttribute('src');
@@ -291,6 +406,14 @@ function resetResults() {
     zipButton.disabled = true;
 }
 
+/**
+ * 抽出結果を登録し、拡大プレビューと個別保存ができるカードを追加する。
+ * @param {Blob} blob - 保存するPNG。
+ * @param {APNGFrame | null} frame - APNGのフレーム情報。通常のPNGではnull。
+ * @param {number} index - 0から始まるフレーム番号。
+ * @param {number} start - 再生開始からの経過時間（ミリ秒）。
+ * @param {number} total - ファイル名の連番の桁数を決める総フレーム数。
+ */
 function addFrame(blob, frame, index, start, total) {
     const number = String(index + 1).padStart(Math.max(3, String(total).length), '0');
     const name = baseName + '_frame_' + number + '.png';
@@ -341,6 +464,12 @@ function addFrame(blob, frame, index, start, total) {
     grid.append(card);
 }
 
+/**
+ * 各フレームを再生順に合成し、表示時点のCanvasをPNGに変換する。
+ * @param {ParsedPNG} image - 解析済みのAPNG。
+ * @param {number} job - 現在のファイル読み込みを識別する番号。
+ * @returns {Promise<void>} 全フレームの処理が完了すると解決する。
+ */
 async function extractFrames(image, job) {
     const canvas = document.createElement('canvas');
     canvas.width = image.width;
@@ -358,9 +487,16 @@ async function extractFrames(image, job) {
             try {
                 if (job !== currentJob) return;
                 const { x, y, width, height } = frame;
-                const dispose = index === 0 && frame.dispose === 2 ? 1 : frame.dispose;
-                const previous = dispose === 2 ? context.getImageData(x, y, width, height) : null;
-                if (frame.blend === 0) context.clearRect(x, y, width, height);
+                // 最初のフレームには復元元がないため、PREVIOUSをBACKGROUNDとして扱う。
+                const dispose = index === 0 && frame.dispose === APNG_DISPOSE_PREVIOUS
+                    ? APNG_DISPOSE_BACKGROUND
+                    : frame.dispose;
+                const previous = dispose === APNG_DISPOSE_PREVIOUS
+                    ? context.getImageData(x, y, width, height)
+                    : null;
+
+                // SOURCEでは透明な画素も含めて置き換えるため、先に描画領域を消去する。
+                if (frame.blend === APNG_BLEND_SOURCE) context.clearRect(x, y, width, height);
                 context.drawImage(bitmap, x, y);
 
                 const blob = await canvasPNG(canvas);
@@ -369,7 +505,8 @@ async function extractFrames(image, job) {
                 start += frame.duration;
                 progress.value = index + 1;
 
-                if (dispose === 1) context.clearRect(x, y, width, height);
+                // 表示中の状態をPNGにしたあと、次の描画に備えて破棄方式を適用する。
+                if (dispose === APNG_DISPOSE_BACKGROUND) context.clearRect(x, y, width, height);
                 if (previous) context.putImageData(previous, x, y);
             } finally {
                 bitmap.close?.();
@@ -381,6 +518,34 @@ async function extractFrames(image, job) {
     }
 }
 
+/**
+ * 元画像のプレビューとメタデータを表示し、結果欄を開く。
+ * @param {File} file - 入力ファイル。
+ * @param {ParsedPNG} image - 解析済みの画像情報。
+ * @param {Blob} blob - 元画像のプレビューに使用するデータ。
+ * @param {number} count - 抽出するフレーム数。
+ */
+function showImageSummary(file, image, blob, count) {
+    const { animation, frames, width, height, defaultSeparate } = image;
+    originalURL = URL.createObjectURL(blob);
+    original.src = originalURL;
+    byId('filename').textContent = file.name + ' ｜ ' + formatSize(file.size);
+    byId('format').textContent = animation
+        ? (defaultSeparate ? 'APNG（アニメーション部分のみ抽出）' : 'APNG')
+        : '通常のPNG（1フレーム）';
+    byId('dimensions').textContent = width + ' × ' + height;
+    byId('count').textContent = count;
+    byId('duration').textContent = animation ? formatDuration(frames.reduce((sum, frame) => sum + frame.duration, 0)) : '—';
+    byId('loops').textContent = animation ? (animation.plays === 0 ? '無限' : animation.plays + ' 回') : '—';
+    byId('summary').hidden = false;
+    byId('results').hidden = false;
+}
+
+/**
+ * 画像を読み込み、解析からプレビュー表示まで実行する。
+ * @param {File} [file] - 選択またはドロップされたファイル。
+ * @returns {Promise<void>} 読み込み処理が終了すると解決する。
+ */
 async function loadFile(file) {
     if (!file) return;
     const job = ++currentJob;
@@ -395,7 +560,7 @@ async function loadFile(file) {
         if (job !== currentJob) return;
         const image = parsePNG(buffer);
         const blob = new Blob([buffer], { type: 'image/png' });
-        const { animation, frames, width, height, defaultSeparate } = image;
+        const { animation, frames } = image;
         if (!animation) {
             const bitmap = await decodePNG(blob);
             bitmap.close?.();
@@ -403,18 +568,7 @@ async function loadFile(file) {
         }
 
         const count = animation ? frames.length : 1;
-        originalURL = URL.createObjectURL(blob);
-        original.src = originalURL;
-        byId('filename').textContent = file.name + ' ｜ ' + formatSize(file.size);
-        byId('format').textContent = animation
-            ? (defaultSeparate ? 'APNG（アニメーション部分のみ抽出）' : 'APNG')
-            : '通常のPNG（1フレーム）';
-        byId('dimensions').textContent = width + ' × ' + height;
-        byId('count').textContent = count;
-        byId('duration').textContent = animation ? formatDuration(frames.reduce((sum, frame) => sum + frame.duration, 0)) : '—';
-        byId('loops').textContent = animation ? (animation.plays === 0 ? '無限' : animation.plays + ' 回') : '—';
-        byId('summary').hidden = false;
-        byId('results').hidden = false;
+        showImageSummary(file, image, blob, count);
         progress.max = count;
         progress.value = 0;
 
@@ -434,7 +588,11 @@ async function loadFile(file) {
     }
 }
 
-zipButton.addEventListener('click', async () => {
+/**
+ * 現在の抽出結果をZIPにまとめ、ブラウザでダウンロードを開始する。
+ * @returns {Promise<void>} ZIP保存処理が終了すると解決する。
+ */
+async function downloadFramesZip() {
     if (zipBusy || !entries.length || !progress.hidden) return;
     const job = currentJob;
     const filename = baseName + '_frames.zip';
@@ -459,8 +617,10 @@ zipButton.addEventListener('click', async () => {
         zipButton.textContent = '全フレームをZIP保存';
         zipButton.disabled = !entries.length || !progress.hidden;
     }
-});
+}
 
+// ファイル入力、ドラッグ＆ドロップ、表示サイズのイベントを接続する。
+zipButton.addEventListener('click', downloadFramesZip);
 byId('choose').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
     loadFile(fileInput.files[0]);

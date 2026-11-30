@@ -21,6 +21,7 @@ body {
         "Source Code Pro", "Noto Sans Mono CJK JP", "Noto Sans Mono", monospace;
 }
 
+/* Bootstrapのボタンにブランド色を適用する。 */
 .btn-brand {
     --bs-btn-color: #212529;
     --bs-btn-bg: #edce78;
@@ -51,6 +52,7 @@ body {
     accent-color: #a77b12;
 }
 
+/* 市松模様でPNGの透明部分を見分けやすくする。 */
 .checker {
     background: conic-gradient(#e4e5e7 25%, #fff 0 50%, #e4e5e7 0 75%, #fff 0) 0 0 / 16px 16px;
 }
@@ -80,6 +82,7 @@ body {
     object-fit: contain;
 }
 
+/* 表示サイズの切り替えでは、列の最小幅とサムネイルの高さを変更する。 */
 .frame-grid {
     --frame-width: 12rem;
     --thumbnail-height: 10rem;

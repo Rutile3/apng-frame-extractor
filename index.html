@@ -17,7 +17,7 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-501GNTE7BK"></script>
     <script>
         window.dataLayer = window.dataLayer || [];
-        function gtag() { dataLayer.push(arguments); }
+                function gtag() { dataLayer.push(arguments); }
         gtag('js', new Date());
 
         gtag('config', 'G-501GNTE7BK');
@@ -65,10 +65,22 @@
                     <p id="filename" class="fw-semibold text-break mb-1"></p>
                     <p id="format" class="text-body-secondary mb-3"></p>
                     <dl class="row row-cols-2 row-cols-lg-4 g-2 mb-0">
-                        <div class="col"><dt>画像サイズ</dt><dd id="dimensions" class="mb-0"></dd></div>
-                        <div class="col"><dt>フレーム数</dt><dd id="count" class="mb-0"></dd></div>
-                        <div class="col"><dt>1周の再生時間</dt><dd id="duration" class="mb-0"></dd></div>
-                        <div class="col"><dt>ループ回数</dt><dd id="loops" class="mb-0"></dd></div>
+                        <div class="col">
+                            <dt>画像サイズ</dt>
+                            <dd id="dimensions" class="mb-0"></dd>
+                        </div>
+                        <div class="col">
+                            <dt>フレーム数</dt>
+                            <dd id="count" class="mb-0"></dd>
+                        </div>
+                        <div class="col">
+                            <dt>1周の再生時間</dt>
+                            <dd id="duration" class="mb-0"></dd>
+                        </div>
+                        <div class="col">
+                            <dt>ループ回数</dt>
+                            <dd id="loops" class="mb-0"></dd>
+                        </div>
                     </dl>
                 </div>
             </div>
@@ -97,7 +109,9 @@
     <dialog id="modal" class="frame-dialog rounded border shadow p-3" aria-labelledby="modalTitle">
         <div class="d-flex align-items-center justify-content-between gap-3">
             <h2 id="modalTitle" class="h5 mb-0"></h2>
-            <form method="dialog"><button class="btn btn-outline-dark" type="submit">閉じる</button></form>
+            <form method="dialog">
+                <button class="btn btn-outline-dark" type="submit">閉じる</button>
+            </form>
         </div>
         <div class="large-preview checker rounded my-3">
             <img id="modalImg" alt="フレームの拡大表示">
