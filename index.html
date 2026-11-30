@@ -4,9 +4,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light dark">
+    <meta name="description" content="APNGの各フレームを抽出・プレビューし、PNG形式で個別または一括ダウンロードできます。">
 
-    <title>ツール名</title>
+    <title>APNG フレーム抽出ツール</title>
     <link rel="icon" href="favicon.png" type="image/png" />
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
@@ -27,7 +27,7 @@
 <body class="d-flex flex-column min-vh-100">
     <header class="navbar navbar-dark bg-brand shadow-sm">
         <div class="container-md d-flex align-items-center">
-            <a href="./" class="navbar-brand fw-bold">ツール名</a>
+            <a href="./" class="navbar-brand fw-bold">APNG フレーム抽出ツール</a>
             <a href="https://link-hub.rutile3.com/" target="_blank" rel="noopener"
                 class="d-flex align-items-center text-decoration-none ms-auto">
                 <span class="text-white small ms-auto">by Rutile3</span>
@@ -37,22 +37,81 @@
     </header>
 
     <main class="flex-fill container-md my-4">
-        <div class="row g-4">
-            <div class="col-lg-6">
-                <div class="card shadow-sm">
-                    <div class="card-header bg-light fw-semibold">ヘッダー</div>
-                    <div class="card-body">
-                        <textarea id="input" class="form-control mono" rows="20" placeholder="コンテンツ"></textarea>
+        <h1 class="h3 mb-2">APNG フレーム抽出ツール</h1>
+        <p class="mb-4">アニメーションPNGをフレームに分解し、透過PNGとして保存できます。</p>
+
+        <section class="card shadow-sm mb-4" aria-labelledby="inputHeading">
+            <h2 id="inputHeading" class="card-header bg-light h6 mb-0">ファイル読み込み</h2>
+            <div class="card-body">
+                <div id="drop" class="file-drop rounded text-center p-4">
+                    <p class="fw-semibold mb-3">APNG / PNG ファイルをドラッグ＆ドロップ</p>
+                    <button id="choose" class="btn btn-brand" type="button">ファイルを選択</button>
+                    <input id="file" type="file" accept=".apng,.png,image/apng,image/png" hidden>
+                </div>
+                <p id="status" class="mt-3 mb-0 text-break" role="status">画像はこのブラウザ内で処理されます。</p>
+                <progress id="progress" class="w-100 mt-2" aria-label="フレーム抽出の進捗" hidden></progress>
+            </div>
+        </section>
+
+        <section id="summary" class="card shadow-sm mb-4" aria-labelledby="summaryHeading" hidden>
+            <h2 id="summaryHeading" class="card-header bg-light h6 mb-0">画像情報</h2>
+            <div class="card-body row g-3">
+                <div class="col-sm-4">
+                    <div class="original-preview checker rounded border">
+                        <img id="original" alt="元画像のプレビュー">
                     </div>
                 </div>
+                <div class="col-sm-8">
+                    <p id="filename" class="fw-semibold text-break mb-1"></p>
+                    <p id="format" class="text-body-secondary mb-3"></p>
+                    <dl class="row row-cols-2 row-cols-lg-4 g-2 mb-0">
+                        <div class="col"><dt>画像サイズ</dt><dd id="dimensions" class="mb-0"></dd></div>
+                        <div class="col"><dt>フレーム数</dt><dd id="count" class="mb-0"></dd></div>
+                        <div class="col"><dt>1周の再生時間</dt><dd id="duration" class="mb-0"></dd></div>
+                        <div class="col"><dt>ループ回数</dt><dd id="loops" class="mb-0"></dd></div>
+                    </dl>
+                </div>
             </div>
-        </div>
+        </section>
+
+        <section id="results" class="card shadow-sm" aria-labelledby="resultsHeading" hidden>
+            <h2 id="resultsHeading" class="card-header bg-light h6 mb-0">抽出フレーム</h2>
+            <div class="card-body">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                    <p class="mb-0">元画像と同じサイズで、表示時の合成状態を保存します。</p>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <label for="size">表示サイズ</label>
+                        <select id="size" class="form-select w-auto">
+                            <option value="small">小</option>
+                            <option value="normal" selected>標準</option>
+                            <option value="large">大</option>
+                        </select>
+                        <button id="zip" class="btn btn-brand" type="button" disabled>全フレームをZIP保存</button>
+                    </div>
+                </div>
+                <div id="grid" class="frame-grid" data-size="normal"></div>
+            </div>
+        </section>
     </main>
+
+    <dialog id="modal" class="frame-dialog rounded border shadow p-3" aria-labelledby="modalTitle">
+        <div class="d-flex align-items-center justify-content-between gap-3">
+            <h2 id="modalTitle" class="h5 mb-0"></h2>
+            <form method="dialog"><button class="btn btn-outline-dark" type="submit">閉じる</button></form>
+        </div>
+        <div class="large-preview checker rounded my-3">
+            <img id="modalImg" alt="フレームの拡大表示">
+        </div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <small id="modalInfo"></small>
+            <a id="modalSave" class="btn btn-brand">PNG保存</a>
+        </div>
+    </dialog>
 
     <footer class="py-3 bg-brand text-white">
         <div class="container-md small d-flex flex-column flex-sm-row justify-content-sm-between gap-1">
-            <span>© 2025 Rutile3</span>
-            <a href="https://docs.google.com/forms/d/e/1FAIpQLSdkCNtwiFneyPwpUewOZgqvZr6_-kfLQG428WMq1EK4Km0inQ/viewform?usp=dialog"
+            <span>© 2026 Rutile3</span>
+            <a href="https://docs.google.com/forms/d/e/1FAIpQLSdkCNtwiFneyPwpUewOZgqvZr6_-kfLQG428WMq1EK4Km0inQ/viewform?usp=pp_url&entry.1006266992=APNG+%E3%83%95%E3%83%AC%E3%83%BC%E3%83%A0%E6%8A%BD%E5%87%BA%E3%83%84%E3%83%BC%E3%83%AB"
                 target="_blank" rel="noopener" class="text-white">フィードバック</a>
         </div>
     </footer>

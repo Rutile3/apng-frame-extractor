@@ -20,3 +20,108 @@ body {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Roboto Mono",
         "Source Code Pro", "Noto Sans Mono CJK JP", "Noto Sans Mono", monospace;
 }
+
+.btn-brand {
+    --bs-btn-color: #212529;
+    --bs-btn-bg: #edce78;
+    --bs-btn-border-color: #c79927;
+    --bs-btn-hover-color: #212529;
+    --bs-btn-hover-bg: #e6be54;
+    --bs-btn-hover-border-color: #a77b12;
+    --bs-btn-active-color: #212529;
+    --bs-btn-active-bg: #dfb03b;
+    --bs-btn-active-border-color: #a77b12;
+    --bs-btn-focus-shadow-rgb: 167, 123, 18;
+    --bs-btn-disabled-color: #212529;
+    --bs-btn-disabled-bg: #edce78;
+    --bs-btn-disabled-border-color: #c79927;
+}
+
+.file-drop {
+    border: 2px dashed #b3a88d;
+    background: #faf9f6;
+}
+
+.file-drop.drag {
+    border-color: #a77b12;
+    background: #fff3d3;
+}
+
+#progress {
+    accent-color: #a77b12;
+}
+
+.checker {
+    background: conic-gradient(#e4e5e7 25%, #fff 0 50%, #e4e5e7 0 75%, #fff 0) 0 0 / 16px 16px;
+}
+
+.original-preview,
+.frame-thumbnail,
+.large-preview {
+    display: grid;
+    place-items: center;
+}
+
+.original-preview,
+.frame-thumbnail {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.original-preview {
+    height: 10rem;
+}
+
+.original-preview img,
+.frame-thumbnail img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    object-fit: contain;
+}
+
+.frame-grid {
+    --frame-width: 12rem;
+    --thumbnail-height: 10rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--frame-width)), 1fr));
+    gap: 1rem;
+}
+
+.frame-grid[data-size="small"] {
+    --frame-width: 9rem;
+    --thumbnail-height: 7rem;
+}
+
+.frame-grid[data-size="large"] {
+    --frame-width: 18rem;
+    --thumbnail-height: 15rem;
+}
+
+.frame-thumbnail {
+    height: var(--thumbnail-height);
+    cursor: zoom-in;
+}
+
+.frame-thumbnail:focus-visible {
+    outline: 2px solid #a77b12;
+    outline-offset: -3px;
+}
+
+.frame-dialog {
+    max-width: min(52rem, calc(100% - 2rem));
+    max-height: calc(100% - 2rem);
+    color: #212529;
+    background-color: #fff;
+}
+
+.frame-dialog::backdrop {
+    background: rgb(0 0 0 / 60%);
+}
+
+.large-preview img {
+    display: block;
+    max-width: 100%;
+    max-height: 65vh;
+    object-fit: contain;
+}
