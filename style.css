@@ -16,11 +16,6 @@ body {
     background: #efefef;
 }
 
-.mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Roboto Mono",
-        "Source Code Pro", "Noto Sans Mono CJK JP", "Noto Sans Mono", monospace;
-}
-
 .file-drop {
     border: 2px dashed var(--bs-secondary);
     background: var(--bs-tertiary-bg);
