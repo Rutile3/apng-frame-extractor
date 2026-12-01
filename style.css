@@ -19,6 +19,13 @@ body {
 .file-drop {
     border: 2px dashed var(--bs-secondary);
     background: var(--bs-tertiary-bg);
+    cursor: pointer;
+}
+
+@media (hover: hover) {
+    .file-drop:hover:not(.drag) {
+        background: var(--bs-secondary-bg);
+    }
 }
 
 .file-drop.drag {

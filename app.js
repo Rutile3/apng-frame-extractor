@@ -626,7 +626,10 @@ async function downloadFramesZip() {
 
 // ファイル入力、ドラッグ＆ドロップ、表示サイズのイベントを接続する。
 zipButton.addEventListener('click', downloadFramesZip);
-byId('choose').addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('click', event => {
+    // ファイル入力自身から伝わるクリックで、選択ダイアログを再度開かない。
+    if (event.target !== fileInput) fileInput.click();
+});
 fileInput.addEventListener('change', () => {
     loadFile(fileInput.files[0]);
     fileInput.value = '';
