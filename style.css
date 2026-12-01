@@ -22,13 +22,13 @@ body {
 }
 
 .file-drop {
-    border: 2px dashed #b3a88d;
-    background: #faf9f6;
+    border: 2px dashed var(--bs-secondary);
+    background: var(--bs-tertiary-bg);
 }
 
 .file-drop.drag {
-    border-color: #a77b12;
-    background: #fff3d3;
+    border-color: var(--bs-primary);
+    background: var(--bs-primary-bg-subtle);
 }
 
 #progress {
