@@ -104,9 +104,13 @@ body {
     background: rgb(0 0 0 / 60%);
 }
 
+.large-preview {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .large-preview img {
     display: block;
-    max-width: 100%;
-    max-height: 65vh;
-    object-fit: contain;
+    /* 高さの上限を画像の縦横比から幅に換算し、画像全体を収める。 */
+    max-width: min(100%, calc(65vh * var(--preview-aspect-ratio, 1)));
+    height: auto;
 }

@@ -410,12 +410,13 @@ function resetResults() {
 /**
  * 抽出結果を登録し、拡大プレビューと個別保存ができるカードを追加する。
  * @param {Blob} blob - 保存するPNG。
+ * @param {{width: number, height: number}} imageSize - 保存するPNGの寸法。
  * @param {APNGFrame | null} frame - APNGのフレーム情報。通常のPNGではnull。
  * @param {number} index - 0から始まるフレーム番号。
  * @param {number} start - 再生開始からの経過時間（ミリ秒）。
  * @param {number} total - ファイル名の連番の桁数を決める総フレーム数。
  */
-function addFrame(blob, frame, index, start, total) {
+function addFrame(blob, imageSize, frame, index, start, total) {
     const number = String(index + 1).padStart(Math.max(3, String(total).length), '0');
     const name = baseName + '_frame_' + number + '.png';
     const url = URL.createObjectURL(blob);
@@ -438,7 +439,11 @@ function addFrame(blob, frame, index, start, total) {
     thumb.append(image);
     thumb.addEventListener('click', () => {
         byId('modalTitle').textContent = title;
-        byId('modalImg').src = url;
+        const modalImage = byId('modalImg');
+        modalImage.width = imageSize.width * 2;
+        modalImage.height = imageSize.height * 2;
+        modalImage.style.setProperty('--preview-aspect-ratio', imageSize.width / imageSize.height);
+        modalImage.src = url;
         const modalInfo = byId('modalInfo');
         modalInfo.textContent = timing;
         modalInfo.hidden = !frame;
@@ -507,7 +512,7 @@ async function extractFrames(image, job) {
 
                 const blob = await canvasPNG(canvas);
                 if (job !== currentJob) return;
-                addFrame(blob, frame, index, start, image.frames.length);
+                addFrame(blob, image, frame, index, start, image.frames.length);
                 start += frame.duration;
                 progress.value = index + 1;
 
@@ -579,7 +584,7 @@ async function loadFile(file) {
         progress.value = 0;
 
         if (animation) await extractFrames(image, job);
-        else addFrame(blob, null, 0, 0, count);
+        else addFrame(blob, image, null, 0, 0, count);
         if (job === currentJob) showStatus(count + ' フレームの抽出が完了しました。');
     } catch (error) {
         if (job === currentJob) {
