@@ -534,11 +534,12 @@ function showImageSummary(file, image, blob, count) {
     const { animation, frames, width, height, defaultSeparate } = image;
     originalURL = URL.createObjectURL(blob);
     original.src = originalURL;
-    byId('filename').textContent = file.name + ' ｜ ' + formatSize(file.size);
+    byId('filename').textContent = file.name;
     byId('format').textContent = animation
         ? (defaultSeparate ? 'APNG（アニメーション部分のみ抽出）' : 'APNG')
         : '通常のPNG（1フレーム）';
-    byId('dimensions').textContent = width + ' × ' + height;
+    byId('fileSize').textContent = formatSize(file.size);
+    byId('dimensions').textContent = width + ' × ' + height + ' px';
     byId('count').textContent = count;
     byId('duration').textContent = animation ? formatDuration(frames.reduce((sum, frame) => sum + frame.duration, 0)) : '—';
     byId('loops').textContent = animation ? (animation.plays === 0 ? '無限' : animation.plays + ' 回') : '—';
