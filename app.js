@@ -646,3 +646,14 @@ for (const type of ['dragover', 'drop']) {
 byId('size').addEventListener('change', event => {
     grid.dataset.size = event.target.value;
 });
+
+dialog.addEventListener('click', event => {
+    if (event.target !== dialog || !dialog.open) return;
+
+    // 背景とダイアログ自身の余白はどちらもdialogがクリック対象になる。
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    if (event.clientX < left || event.clientX >= right ||
+        event.clientY < top || event.clientY >= bottom) {
+        dialog.close();
+    }
+});
