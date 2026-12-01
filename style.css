@@ -21,23 +21,6 @@ body {
         "Source Code Pro", "Noto Sans Mono CJK JP", "Noto Sans Mono", monospace;
 }
 
-/* Bootstrapのボタンにブランド色を適用する。 */
-.btn-brand {
-    --bs-btn-color: #212529;
-    --bs-btn-bg: #edce78;
-    --bs-btn-border-color: #c79927;
-    --bs-btn-hover-color: #212529;
-    --bs-btn-hover-bg: #e6be54;
-    --bs-btn-hover-border-color: #a77b12;
-    --bs-btn-active-color: #212529;
-    --bs-btn-active-bg: #dfb03b;
-    --bs-btn-active-border-color: #a77b12;
-    --bs-btn-focus-shadow-rgb: 167, 123, 18;
-    --bs-btn-disabled-color: #212529;
-    --bs-btn-disabled-bg: #edce78;
-    --bs-btn-disabled-border-color: #c79927;
-}
-
 .file-drop {
     border: 2px dashed #b3a88d;
     background: #faf9f6;
