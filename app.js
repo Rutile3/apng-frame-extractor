@@ -349,6 +349,9 @@ const grid = byId('grid');
 const original = byId('original');
 const progress = byId('progress');
 const dialog = byId('modal');
+const modalPreview = byId('modalPreview');
+const modalImage = byId('modalImg');
+let previewIndex = 0;
 const zipButton = byId('zip');
 const entries = [];
 let originalURL;
@@ -394,7 +397,7 @@ function showStatus(message, error = false) {
  */
 function resetResults() {
     if (dialog.open) dialog.close();
-    byId('modalImg').removeAttribute('src');
+    modalImage.removeAttribute('src');
     byId('modalSave').removeAttribute('href');
     original.removeAttribute('src');
     if (originalURL) URL.revokeObjectURL(originalURL);
@@ -424,7 +427,8 @@ function addFrame(blob, imageSize, frame, index, start, total) {
     const timing = frame
         ? '開始：' + formatDuration(start, 2) + '\n表示：' + formatDuration(frame.duration, 2)
         : '';
-    entries.push({ blob, name, url });
+    const { width, height } = imageSize;
+    entries.push({ blob, name, url, title, timing, width, height });
 
     const card = document.createElement('article');
     card.className = 'card overflow-hidden';
@@ -438,17 +442,7 @@ function addFrame(blob, imageSize, frame, index, start, total) {
     image.loading = 'lazy';
     thumb.append(image);
     thumb.addEventListener('click', () => {
-        byId('modalTitle').textContent = title;
-        const modalImage = byId('modalImg');
-        modalImage.width = imageSize.width * 2;
-        modalImage.height = imageSize.height * 2;
-        modalImage.style.setProperty('--preview-aspect-ratio', imageSize.width / imageSize.height);
-        modalImage.src = url;
-        const modalInfo = byId('modalInfo');
-        modalInfo.textContent = timing;
-        modalInfo.hidden = !frame;
-        byId('modalSave').href = url;
-        byId('modalSave').download = name;
+        showFramePreview(index);
         dialog.showModal();
     });
 
@@ -656,6 +650,43 @@ for (const type of ['dragover', 'drop']) {
 }
 byId('size').addEventListener('change', event => {
     grid.dataset.size = event.target.value;
+});
+
+/**
+ * 拡大プレビューを指定フレームに切り替える。範囲外では現在の表示を保つ。
+ * @param {number} index - 0から始まるフレーム番号。
+ */
+function showFramePreview(index) {
+    const entry = entries[index];
+    if (!entry) return;
+
+    previewIndex = index;
+    byId('modalTitle').textContent = entry.title;
+    modalImage.width = entry.width * 2;
+    modalImage.height = entry.height * 2;
+    modalImage.style.setProperty('--preview-aspect-ratio', entry.width / entry.height);
+    modalImage.src = entry.url;
+
+    const modalInfo = byId('modalInfo');
+    modalInfo.textContent = entry.timing;
+    modalInfo.hidden = !entry.timing;
+    const save = byId('modalSave');
+    save.href = entry.url;
+    save.download = entry.name;
+}
+
+modalPreview.addEventListener('click', event => {
+    const { left, width } = modalPreview.getBoundingClientRect();
+    const direction = event.clientX < left + width / 2 ? -1 : 1;
+    showFramePreview(previewIndex + direction);
+});
+
+dialog.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (entries.length < 2 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    event.preventDefault();
+    showFramePreview(previewIndex + (event.key === 'ArrowLeft' ? -1 : 1));
 });
 
 dialog.addEventListener('click', event => {
