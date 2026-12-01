@@ -353,6 +353,20 @@ const modalPreview = byId('modalPreview');
 const modalImage = byId('modalImg');
 let previewIndex = 0;
 const zipButton = byId('zip');
+
+/**
+ * カード表示、拡大プレビュー、PNG・ZIP保存で共有する抽出済みフレーム。
+ * @typedef {object} ExtractedFrame
+ * @property {Blob} blob - ZIPに格納するPNGデータ。
+ * @property {string} name - 個別保存とZIP内で使うPNGファイル名。
+ * @property {string} url - 画像の表示と個別保存に使うオブジェクトURL。
+ * @property {string} title - 画面に表示するフレーム名。
+ * @property {string} timing - 開始時刻と表示時間の2行の表示文言。通常のPNGでは空文字列。
+ * @property {number} width - 拡大プレビューの基準となるPNGの幅（ピクセル）。
+ * @property {number} height - 拡大プレビューの基準となるPNGの高さ（ピクセル）。
+ */
+
+/** @type {ExtractedFrame[]} */
 const entries = [];
 let originalURL;
 // 新しい入力が来たら、古い非同期処理による画面更新やダウンロードを止める。
