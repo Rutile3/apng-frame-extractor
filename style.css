@@ -97,8 +97,8 @@ body {
 .frame-dialog {
     max-width: min(52rem, calc(100% - 2rem));
     max-height: calc(100% - 2rem);
-    color: #212529;
-    background-color: #fff;
+    color: var(--bs-body-color);
+    background-color: var(--bs-body-bg);
 }
 
 .frame-dialog::backdrop {
