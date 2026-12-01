@@ -37,3 +37,5 @@
 - ZIP生成処理をjs/zip.jsに切り出し、PNGと同じCRC-32実装を使うように引数で渡した。
 
 - PNG・APNGの解析とフレーム合成をjs/png.jsに分離し、進捗と画面表示をjs/app.jsに残した。PNGとZIPで共有するCRC-32はjs/crc32.jsに移した。
+
+- ファイル選択ボタンから未使用のID `choose` を削除した。
