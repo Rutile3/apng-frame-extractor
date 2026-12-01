@@ -548,6 +548,29 @@ function showImageSummary(file, image, blob, count) {
 }
 
 /**
+ * 拡大プレビューを指定フレームに切り替える。範囲外では現在の表示を保つ。
+ * @param {number} index - 0から始まるフレーム番号。
+ */
+function showFramePreview(index) {
+    const entry = entries[index];
+    if (!entry) return;
+
+    previewIndex = index;
+    byId('modalTitle').textContent = entry.title;
+    modalImage.width = entry.width * 2;
+    modalImage.height = entry.height * 2;
+    modalImage.style.setProperty('--preview-aspect-ratio', entry.width / entry.height);
+    modalImage.src = entry.url;
+
+    const modalInfo = byId('modalInfo');
+    modalInfo.textContent = entry.timing;
+    modalInfo.hidden = !entry.timing;
+    const save = byId('modalSave');
+    save.href = entry.url;
+    save.download = entry.name;
+}
+
+/**
  * 画像を読み込み、解析からプレビュー表示まで実行する。
  * @param {File} [file] - 選択またはドロップされたファイル。
  * @returns {Promise<void>} 読み込み処理が終了すると解決する。
@@ -625,7 +648,7 @@ async function downloadFramesZip() {
     }
 }
 
-// ファイル入力、ドラッグ＆ドロップ、表示サイズのイベントを接続する。
+// ファイル入力、保存、表示サイズの変更、拡大プレビューのイベントを接続する。
 zipButton.addEventListener('click', downloadFramesZip);
 dropZone.addEventListener('click', event => {
     // ファイル入力自身から伝わるクリックで、選択ダイアログを再度開かない。
@@ -655,29 +678,6 @@ for (const type of ['dragover', 'drop']) {
 byId('size').addEventListener('change', event => {
     grid.dataset.size = event.target.value;
 });
-
-/**
- * 拡大プレビューを指定フレームに切り替える。範囲外では現在の表示を保つ。
- * @param {number} index - 0から始まるフレーム番号。
- */
-function showFramePreview(index) {
-    const entry = entries[index];
-    if (!entry) return;
-
-    previewIndex = index;
-    byId('modalTitle').textContent = entry.title;
-    modalImage.width = entry.width * 2;
-    modalImage.height = entry.height * 2;
-    modalImage.style.setProperty('--preview-aspect-ratio', entry.width / entry.height);
-    modalImage.src = entry.url;
-
-    const modalInfo = byId('modalInfo');
-    modalInfo.textContent = entry.timing;
-    modalInfo.hidden = !entry.timing;
-    const save = byId('modalSave');
-    save.href = entry.url;
-    save.download = entry.name;
-}
 
 modalPreview.addEventListener('click', event => {
     const { left, width } = modalPreview.getBoundingClientRect();
