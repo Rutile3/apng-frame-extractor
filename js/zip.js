@@ -3,11 +3,10 @@
 /**
  * フレームPNGを無圧縮のZIPにまとめる。
  * @param {{name: string, blob: Blob}[]} frames - ZIPに格納する名前とPNGデータ。
- * @param {(bytes: Uint8Array) => number} calculateCrc32 - PNGと共有するCRC-32計算関数。
  * @returns {Promise<Blob>} 生成したZIP。
  * @throws {Error} フレーム数またはアーカイブのサイズが上限に達した場合。
  */
-async function makeZip(frames, calculateCrc32) {
+async function makeZip(frames) {
     const encoder = new TextEncoder();
     const files = [];
     const directory = [];
@@ -22,7 +21,7 @@ async function makeZip(frames, calculateCrc32) {
         if (offset + 30 + filename.length + size >= sizeLimit) {
             throw new Error('ZIPの4GB上限を超えています。');
         }
-        const crc = calculateCrc32(new Uint8Array(await blob.arrayBuffer()));
+        const crc = crc32(new Uint8Array(await blob.arrayBuffer()));
         // ZIPは無圧縮、ファイル名はUTF-8。DOS日付は1980年1月1日。
         // ローカルファイルヘッダーの直後にPNG本体を格納する。
         const local = new Uint8Array(30 + filename.length);

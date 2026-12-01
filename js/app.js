@@ -265,7 +265,7 @@ async function downloadFramesZip() {
     zipButton.disabled = true;
     zipButton.textContent = 'ZIP作成中…';
     try {
-        const zip = await makeZip(entries.slice(), crc32);
+        const zip = await makeZip(entries.slice());
         if (job !== currentJob) return;
         const url = URL.createObjectURL(zip);
         const link = document.createElement('a');
