@@ -32,7 +32,7 @@ body {
 }
 
 #progress {
-    accent-color: #a77b12;
+    accent-color: var(--bs-primary);
 }
 
 /* 市松模様でPNGの透明部分を見分けやすくする。 */
