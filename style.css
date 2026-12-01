@@ -89,6 +89,10 @@ body {
     outline-offset: -3px;
 }
 
+.frame-timing {
+    white-space: pre-line;
+}
+
 .frame-dialog {
     max-width: min(52rem, calc(100% - 2rem));
     max-height: calc(100% - 2rem);

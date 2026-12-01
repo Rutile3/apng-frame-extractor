@@ -360,10 +360,11 @@ let zipBusy = false;
 /**
  * 再生時間を画面表示用の文字列に整える。
  * @param {number} ms - ミリ秒単位の時間。
+ * @param {number} [maximumFractionDigits=3] - 表示する小数点以下の最大桁数。
  * @returns {string} 単位を含む表示文字列。
  */
-function formatDuration(ms) {
-    return ms.toLocaleString('ja-JP', { maximumFractionDigits: 3 }) + ' ms';
+function formatDuration(ms, maximumFractionDigits = 3) {
+    return ms.toLocaleString('ja-JP', { maximumFractionDigits }) + ' ms';
 }
 
 /**
@@ -419,10 +420,9 @@ function addFrame(blob, frame, index, start, total) {
     const name = baseName + '_frame_' + number + '.png';
     const url = URL.createObjectURL(blob);
     const title = 'フレーム ' + number;
-    let info = formatSize(blob.size);
-    if (frame) {
-        info = [formatDuration(frame.duration), '開始 ' + formatDuration(start), info].join(' ｜ ');
-    }
+    const timing = frame
+        ? '開始：' + formatDuration(start, 2) + '\n表示：' + formatDuration(frame.duration, 2)
+        : '';
     entries.push({ blob, name, url });
 
     const card = document.createElement('article');
@@ -439,7 +439,9 @@ function addFrame(blob, frame, index, start, total) {
     thumb.addEventListener('click', () => {
         byId('modalTitle').textContent = title;
         byId('modalImg').src = url;
-        byId('modalInfo').textContent = info;
+        const modalInfo = byId('modalInfo');
+        modalInfo.textContent = timing;
+        modalInfo.hidden = !frame;
         byId('modalSave').href = url;
         byId('modalSave').download = name;
         dialog.showModal();
@@ -450,16 +452,20 @@ function addFrame(blob, frame, index, start, total) {
     const heading = document.createElement('h3');
     heading.className = 'h6 mb-0';
     heading.textContent = title;
-    const details = document.createElement('small');
-    details.className = 'text-body-secondary';
-    details.textContent = info;
     const save = document.createElement('a');
     save.className = 'btn btn-outline-dark btn-sm mt-auto';
     save.href = url;
     save.download = name;
     save.textContent = 'PNG保存';
     save.setAttribute('aria-label', title + 'をPNG保存');
-    body.append(heading, details, save);
+    body.append(heading);
+    if (frame) {
+        const details = document.createElement('small');
+        details.className = 'frame-timing text-body-secondary';
+        details.textContent = timing;
+        body.append(details);
+    }
+    body.append(save);
     card.append(thumb, body);
     grid.append(card);
 }
