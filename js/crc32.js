@@ -1,11 +1,17 @@
 'use strict';
 
-// PNGチャンクとZIPエントリは同じCRC-32を使用する。
-const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+// 下位ビットから処理するCRC-32で使う反転多項式。
+const CRC32_REFLECTED_POLYNOMIAL = 0xedb88320;
+
+// 256通りの値について8ビット分の計算結果を事前に求め、入力1バイトごとの更新に使う。
+const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
+    let remainder = index;
+
     for (let bit = 0; bit < 8; bit++) {
-        value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+        remainder = (remainder >>> 1) ^ ((remainder & 1) ? CRC32_REFLECTED_POLYNOMIAL : 0);
     }
-    return value >>> 0;
+
+    return remainder >>> 0;
 });
 
 /**
@@ -16,7 +22,8 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
 function crc32(bytes) {
     let crc = 0xffffffff;
     for (const byte of bytes) {
-        crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+        const tableIndex = (crc ^ byte) & 0xff;
+        crc = crcTable[tableIndex] ^ (crc >>> 8);
     }
     return (crc ^ 0xffffffff) >>> 0;
 }
