@@ -23,8 +23,3 @@ APNG（アニメーションPNG）をフレームごとに抽出し、プレビ�
 | [js/png.js](js/png.js) | PNG・APNGを解析し、APNGの各フレームを合成してPNGに変換する。 |
 | [js/zip.js](js/zip.js) | 抽出済みのPNGをZIPにまとめる。 |
 | [js/app.js](js/app.js) | ファイル選択、進捗表示、プレビュー、保存などの画面操作を扱う。 |
-
-## 変更履歴
-
-- [仕様追加](docs/spec_additions.md)
-- [仕様変更](docs/spec_changes.md)
