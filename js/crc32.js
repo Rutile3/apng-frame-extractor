@@ -1,14 +1,19 @@
 'use strict';
 
-// 下位ビットから処理するCRC-32で使う反転多項式。
+// CRC-32の生成多項式を、下位ビットから処理するためにビット逆順で表した値。
 const CRC32_REFLECTED_POLYNOMIAL = 0xedb88320;
 
 // 256通りの値について8ビット分の計算結果を事前に求め、入力1バイトごとの更新に使う。
 const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
     let remainder = index;
 
+    // 一番右のビットが1の場合に、反転多項式をXORする。
     for (let bit = 0; bit < 8; bit++) {
-        remainder = (remainder >>> 1) ^ ((remainder & 1) ? CRC32_REFLECTED_POLYNOMIAL : 0);
+        if ((remainder & 1) === 1) {
+            remainder = (remainder >>> 1) ^ CRC32_REFLECTED_POLYNOMIAL;
+        } else {
+            remainder = remainder >>> 1;
+        }
     }
 
     return remainder >>> 0;
