@@ -341,7 +341,13 @@ dropZone.addEventListener('dragleave', event => {
 dropZone.addEventListener('drop', event => {
     event.preventDefault();
     dropZone.classList.remove('drag');
-    loadFile(event.dataTransfer.files[0]);
+    const files = event.dataTransfer.files;
+    if (files.length > 1) {
+        showStatus('ファイルは1枚ずつ選択してください。', true);
+        return;
+    }
+
+    loadFile(files[0]);
 });
 for (const type of ['dragover', 'drop']) {
     document.addEventListener(type, event => event.preventDefault());
