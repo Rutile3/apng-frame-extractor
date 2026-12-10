@@ -48,7 +48,10 @@
                     <button class="btn btn-primary" type="button">ファイルを選択</button>
                     <input id="file" type="file" accept=".apng,.png,image/apng,image/png" hidden>
                 </div>
-                <p id="status" class="mt-3 mb-0 text-break" role="status">画像はこのブラウザ内で処理されます。</p>
+                <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2 mt-3">
+                    <p id="status" class="mb-0 text-break" role="status">画像はこのブラウザ内で処理されます。</p>
+                    <button id="trySample" class="btn btn-outline-secondary flex-shrink-0" type="button">サンプルで試す</button>
+                </div>
                 <progress id="progress" class="w-100 mt-2" aria-label="フレーム抽出の進捗" hidden></progress>
             </div>
         </section>

@@ -9,6 +9,7 @@
 const byId = id => document.getElementById(id);
 const fileInput = byId('file');
 const dropZone = byId('drop');
+const sampleButton = byId('trySample');
 const grid = byId('grid');
 const original = byId('original');
 const progress = byId('progress');
@@ -254,6 +255,39 @@ async function loadFile(file) {
 }
 
 /**
+ * 右向きの走りのサンプルを取得し、ファイル選択と同じ処理で読み込む。
+ * @returns {Promise<void>} サンプルの読み込み処理が終了すると解決する。
+ */
+async function loadSample() {
+    if (window.location.protocol === 'file:') {
+        showStatus('「ファイルを選択」から sample/run-right.png を開いてください。');
+        return;
+    }
+
+    const job = currentJob;
+    sampleButton.disabled = true;
+    sampleButton.textContent = 'サンプルを取得中…';
+    try {
+        const response = await fetch('sample/run-right.png');
+        if (!response.ok) throw new Error('サンプルの取得に失敗しました。');
+        const blob = await response.blob();
+
+        // 取得中に利用者がファイルを選んだ場合は、そのファイルを優先する。
+        if (job === currentJob) {
+            sampleButton.textContent = 'サンプルを読み込み中…';
+            await loadFile(new File([blob], 'run-right.png', { type: 'image/png' }));
+        }
+    } catch {
+        if (job === currentJob) {
+            showStatus('サンプルを取得できませんでした。時間をおいてもう一度お試しください。', true);
+        }
+    } finally {
+        sampleButton.disabled = false;
+        sampleButton.textContent = 'サンプルで試す';
+    }
+}
+
+/**
  * 現在の抽出結果をZIPにまとめ、ブラウザでダウンロードを開始する。
  * @returns {Promise<void>} ZIP保存処理が終了すると解決する。
  */
@@ -286,6 +320,7 @@ async function downloadFramesZip() {
 
 // ファイル入力、保存、表示サイズの変更、拡大プレビューのイベントを接続する。
 zipButton.addEventListener('click', downloadFramesZip);
+sampleButton.addEventListener('click', loadSample);
 dropZone.addEventListener('click', event => {
     // ファイル入力自身から伝わるクリックで、選択ダイアログを再度開かない。
     if (event.target !== fileInput) fileInput.click();
